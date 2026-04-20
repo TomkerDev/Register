@@ -47,6 +47,26 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
 body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+body.light-mode {
+  --bg: #f5f5f7;
+  --bg2: #ffffff;
+  --bg3: #f4f5f7;
+  --border: rgba(15,23,42,0.08);
+  --border2: rgba(15,23,42,0.12);
+  --text: #0f172a;
+  --text2: #475569;
+  --text3: #64748b;
+  --gold: #b45309;
+  --gold2: #f59e0b;
+  --green: #16a34a;
+  --green-bg: rgba(16,163,127,0.12);
+  --red: #dc2626;
+  --red-bg: rgba(248,113,113,0.15);
+  --amber: #d97706;
+  --amber-bg: rgba(250,204,21,0.12);
+  --blue: #2563eb;
+  --blue-bg: rgba(59,130,246,0.12);
+}
 
 /* ── LAYOUT ────────────────────────────────────────────────────── */
 #app { display: none; }
@@ -359,7 +379,7 @@ tr:hover td { background: rgba(255,255,255,0.02); }
 <div id="app">
   <div class="topbar">
     <div class="topbar-inner">
-      <div class="logo">Présence Pro</div>
+      <div class="logo" onclick="goTo('dashboard')" style="cursor:pointer;">Présence Pro</div>
       <nav class="nav">
         <button class="nav-btn active" onclick="goTo('dashboard')">Dashboard</button>
         <button class="nav-btn" onclick="goTo('pointer')">Pointage</button>
@@ -371,6 +391,7 @@ tr:hover td { background: rgba(255,255,255,0.02); }
       </nav>
       <div class="topbar-right">
         <div class="clock-pill" id="topClock">--:--:--</div>
+        <button class="btn sm" id="themeToggleBtn" onclick="toggleTheme()">Mode clair</button>
         <button class="logout-btn" onclick="logout()">Déconnexion</button>
       </div>
     </div>
@@ -380,6 +401,10 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   <div class="panel active" id="panel-dashboard">
     <div class="container">
       <div class="stats-grid" id="statsGrid"></div>
+      <div class="card">
+        <div class="card-title">Classement ponctualité</div>
+        <div id="punctualityWidget" style="display:grid;gap:12px;"></div>
+      </div>
       <div class="card">
         <div class="card-title">Présences du jour <span id="todayDateLabel"></span></div>
         <div class="tbl-wrap">
@@ -461,8 +486,16 @@ tr:hover td { background: rgba(255,255,255,0.02); }
         <div class="card-title">Ajouter un employé</div>
         <div class="form-grid" style="margin-bottom:12px;">
           <div class="fg"><label>Nom complet</label><input type="text" id="empNom" placeholder="Abakar Mahamat"></div>
-          <div class="fg"><label>Poste</label><input type="text" id="empPoste" placeholder="Comptabilité"></div>
-          <div class="fg"><label>Département</label><input type="text" id="empDept" placeholder="Finance"></div>
+          <div class="fg">
+            <label>Poste</label>
+            <select id="empPosteSelect" onchange="toggleCustomField('empPosteSelect','empPosteCustom')"></select>
+            <input type="text" id="empPosteCustom" placeholder="Entrer un poste" style="display:none;margin-top:8px;">
+          </div>
+          <div class="fg">
+            <label>Département</label>
+            <select id="empDeptSelect" onchange="toggleCustomField('empDeptSelect','empDeptCustom')"></select>
+            <input type="text" id="empDeptCustom" placeholder="Entrer un département" style="display:none;margin-top:8px;">
+          </div>
           <div class="fg"><label>Heure d'arrivée prévue</label><input type="time" id="empHeure" value="08:00"></div>
         </div>
         <div class="btn-row"><button class="btn primary" onclick="ajouterEmploye()">Ajouter l'employé</button></div>
@@ -536,7 +569,28 @@ tr:hover td { background: rgba(255,255,255,0.02); }
     </div>
   </div>
 
-  
+  <!-- CONFIG -->
+  <div class="panel" id="panel-config">
+    <div class="container">
+      <div class="card">
+        <div class="card-title">Postes</div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="fg"><label>Ajouter un poste</label><input type="text" id="newPoste" placeholder="Ex: Comptabilité"></div>
+        </div>
+        <div class="btn-row"><button class="btn primary" onclick="ajouterOption('postes')">Ajouter poste</button></div>
+        <div id="posteList" style="margin-top:18px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Départements</div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="fg"><label>Ajouter un département</label><input type="text" id="newDept" placeholder="Ex: Finance"></div>
+        </div>
+        <div class="btn-row"><button class="btn primary" onclick="ajouterOption('departements')">Ajouter département</button></div>
+        <div id="deptList" style="margin-top:18px;"></div>
+      </div>
+    </div>
+  </div>
+
 
 <!-- MODAL SUPPRESSION -->
 <div class="modal-bg" id="modalDel">
@@ -548,6 +602,31 @@ tr:hover td { background: rgba(255,255,255,0.02); }
     <div class="btn-row">
       <button class="btn danger" onclick="confirmerSupprimer()">Supprimer définitivement</button>
       <button class="btn" onclick="document.getElementById('modalDel').classList.remove('open')">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ÉDITION EMPLOYÉ -->
+<div class="modal-bg" id="modalEdit">
+  <div class="modal">
+    <div class="modal-title">Modifier un employé</div>
+    <div class="form-grid" style="margin-top:12px;">
+      <div class="fg"><label>Nom complet</label><input type="text" id="empEditNom"></div>
+      <div class="fg">
+        <label>Poste</label>
+        <select id="empEditPosteSelect" onchange="toggleCustomField('empEditPosteSelect','empEditPosteCustom')"></select>
+        <input type="text" id="empEditPosteCustom" placeholder="Entrer un poste" style="display:none;margin-top:8px;">
+      </div>
+      <div class="fg">
+        <label>Département</label>
+        <select id="empEditDeptSelect" onchange="toggleCustomField('empEditDeptSelect','empEditDeptCustom')"></select>
+        <input type="text" id="empEditDeptCustom" placeholder="Entrer un département" style="display:none;margin-top:8px;">
+      </div>
+      <div class="fg"><label>Heure d'arrivée prévue</label><input type="time" id="empEditHeure"></div>
+    </div>
+    <div class="btn-row" style="margin-top:18px;">
+      <button class="btn primary" onclick="enregistrerEdition()">Enregistrer</button>
+      <button class="btn" onclick="document.getElementById('modalEdit').classList.remove('open')">Fermer</button>
     </div>
   </div>
 </div>
@@ -567,7 +646,1356 @@ const SECRET_KEY   = 'change-moi-secret-unique-2024';
 const HEURE_LIMITE_DEFAULT = '08:00';
 // ══════════════════════════════════════════════════════════════════
 
+/** Indicateur si Supabase est configuré */
 const IS_CONFIGURED = !SUPABASE_URL.includes('TONPROJET');
+
+/** Instance Supabase */
+let db = null;
+if (IS_CONFIGURED) {
+  const { createClient } = supabase;
+  db = createClient(SUPABASE_URL, SUPABASE_KEY);
+}
+
+// ── VARIABLES GLOBALES ──────────────────────────────────────────
+
+/** Employés en localStorage (fallback) */
+let _employes = JSON.parse(localStorage.getItem('rp2_emp') || '[]');
+
+/** Pointages en localStorage (fallback) */
+let _pointages = JSON.parse(localStorage.getItem('rp2_pt') || '[]');
+
+/** ID de l'employé en cours de suppression */
+let _deletingId = null;
+
+/** ID de l'employé en cours d'édition */
+let _editingId = null;
+
+/** Mois actuel pour le calendrier */
+let calMonth = new Date().getMonth();
+
+/** Année actuelle pour le calendrier */
+let calYear = new Date().getFullYear();
+
+// ── CONSTANTES ──────────────────────────────────────────────────
+
+/** Couleurs pour les avatars des employés */
+const COLORS = [
+  { bg: '#1a2744', txt: '#60a5fa' }, { bg: '#1a3322', txt: '#3ecf8e' },
+  { bg: '#2d1f14', txt: '#d4a853' }, { bg: '#2a1520', txt: '#f472b6' },
+  { bg: '#1f1f2e', txt: '#a78bfa' }, { bg: '#1a2a2a', txt: '#2dd4bf' },
+];
+
+/** Noms des mois en français */
+const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin',
+'Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+
+/** Noms des jours en français */
+const JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+
+// ── UTILITAIRES ──────────────────────────────────────────────────
+
+/**
+ * Pad a number with leading zero
+ * @param {number} n - Number to pad
+ * @returns {string} Padded string
+ */
+const pad = n => String(n).padStart(2, '0');
+
+/**
+ * Get today's date in YYYY-MM-DD format
+ * @returns {string} Today's date
+ */
+const todayStr = () => new Date().toISOString().split('T')[0];
+
+/**
+ * Get current server time (or local time in fallback mode)
+ * @returns {string} Time in HH:MM:SS format
+ */
+function serverTime() {
+  const d = new Date();
+  return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+
+/**
+ * Convert time string to minutes since midnight
+ * @param {string} h - Time in HH:MM format
+ * @returns {number} Minutes since midnight
+ */
+function heureToMin(h) {
+  if (!h) return 0;
+  const p = h.split(':');
+  return +p[0] * 60 + +p[1];
+}
+
+/**
+ * Calculate duration between arrival and departure
+ * @param {string} arr - Arrival time
+ * @param {string} dep - Departure time
+ * @returns {string} Duration in HhMM format or '—'
+ */
+function duree(arr, dep) {
+  if (!dep) return '—';
+  const d = heureToMin(dep.slice(0, 5)) - heureToMin(arr.slice(0, 5));
+  if (d < 0) return '—';
+  return Math.floor(d / 60) + 'h' + pad(d % 60);
+}
+
+/**
+ * Get employee color based on index
+ * @param {number} i - Employee index
+ * @returns {object} Color object with bg and txt properties
+ */
+function empColor(i) {
+  return COLORS[i % COLORS.length];
+}
+
+/**
+ * Get employee initials from name
+ * @param {string} nom - Employee name
+ * @returns {string} Initials (first letter of first and last name)
+ */
+function initials(nom) {
+  const p = nom.trim().split(' ');
+  return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase();
+}
+
+/**
+ * Save employees and pointages to localStorage
+ */
+function saveLocal() {
+  localStorage.setItem('rp2_emp', JSON.stringify(_employes));
+  localStorage.setItem('rp2_pt', JSON.stringify(_pointages));
+}
+
+// ── GESTION DES OPTIONS (POSTES/DÉPARTEMENTS) ────────────────────
+
+/**
+ * Load option list from localStorage
+ * @param {string} key - Option key ('postes' or 'departements')
+ * @returns {string[]} Array of options
+ */
+function loadOptionList(key) {
+  return JSON.parse(localStorage.getItem('rp2_' + key) || '[]');
+}
+
+/**
+ * Save option to list (if not already present)
+ * @param {string} key - Option key
+ * @param {string} value - Option value
+ */
+function saveOption(key, value) {
+  if (!value) return;
+  const list = loadOptionList(key);
+  if (list.includes(value)) return;
+  list.unshift(value);
+  if (list.length > 20) list.length = 20; // Limit to 20 options
+  localStorage.setItem('rp2_' + key, JSON.stringify(list));
+}
+
+/**
+ * Populate select element with options
+ * @param {HTMLElement} el - Select element
+ * @param {string[]} items - Options array
+ * @param {string} label - Placeholder label
+ */
+function populateOptionSelect(el, items, label) {
+  if (!el) return;
+  const options = [`<option value="">— ${label} —</option>`, `<option value="__autre__">Ajouter...</option>`];
+  items.forEach(item => options.push(`<option value="${item}">${item}</option>`));
+  el.innerHTML = options.join('');
+}
+
+/**
+ * Get chosen option from select or custom input
+ * @param {string} selectId - Select element ID
+ * @param {string} customId - Custom input element ID
+ * @returns {string} Chosen value
+ */
+function getChosenOption(selectId, customId) {
+  const select = document.getElementById(selectId);
+  const custom = document.getElementById(customId);
+  if (!select) return '';
+  if (select.value === '__autre__') return custom?.value.trim() || '';
+  return select.value;
+}
+
+/**
+ * Toggle custom input field visibility
+ * @param {string} selectId - Select element ID
+ * @param {string} customId - Custom input element ID
+ */
+function toggleCustomField(selectId, customId) {
+  const select = document.getElementById(selectId);
+  const custom = document.getElementById(customId);
+  if (!select || !custom) return;
+  if (select.value === '__autre__') {
+    custom.style.display = 'block';
+    custom.focus();
+  } else {
+    custom.style.display = 'none';
+    custom.value = '';
+  }
+}
+
+// ── TOKENS QR ───────────────────────────────────────────────────
+
+/**
+ * Generate daily QR token for employee
+ * @param {string} empId - Employee ID
+ * @param {string} [date] - Date (defaults to today)
+ * @returns {string} Truncated base64 token
+ */
+function genToken(empId, date) {
+  const date_ = date || todayStr();
+  const raw = empId + ':' + date_ + ':' + SECRET_KEY;
+  const b64 = btoa(unescape(encodeURIComponent(raw)));
+  return b64.replace(/[+/=]/g, '').slice(0, 20);
+}
+
+/**
+ * Verify QR token validity
+ * @param {string} token - Token to verify
+ * @param {string} empId - Employee ID
+ * @returns {boolean} True if valid
+ */
+function verifierToken(token, empId) {
+  const today = todayStr();
+  return genToken(empId, today) === token;
+}
+
+/**
+ * Generate QR code URL
+ * @param {object} emp - Employee object
+ * @returns {string} QR URL
+ */
+function qrUrl(emp) {
+  const token = genToken(emp.id);
+  return `${APP_URL}/scan?t=${token}&e=${emp.id}`;
+}
+
+// ── HORLOGE ─────────────────────────────────────────────────────
+
+/**
+ * Update clock display
+ */
+function updateClock() {
+  const d = new Date();
+  const h = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  const el = document.getElementById('topClock');
+  if (el) el.textContent = h;
+  const mc = document.getElementById('manualClock');
+  if (mc) mc.textContent = h;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── COUCHE BASE DE DONNÉES ──────────────────────────────────────
+
+/**
+ * Get all active employees
+ * @returns {Promise<object[]>} Array of employees
+ */
+async function dbGetEmployes() {
+  if (IS_CONFIGURED && db) {
+    const { data, error } = await db.from('employes').select('*').eq('actif', true).order('nom');
+    if (error) {
+      console.error(error);
+      return _employes;
+    }
+    return data;
+  }
+  return _employes.filter(e => e.actif !== false);
+}
+
+/**
+ * Get pointages with optional filters
+ * @param {object} filters - Filter object
+ * @returns {Promise<object[]>} Array of pointages
+ */
+async function dbGetPointages(filters = {}) {
+  if (IS_CONFIGURED && db) {
+    let q = db.from('pointages').select('*, employes(nom, poste, heure_arrivee)');
+    if (filters.date) q = q.eq('date', filters.date);
+    if (filters.empId) q = q.eq('employe_id', filters.empId);
+    if (filters.du) q = q.gte('date', filters.du);
+    if (filters.au) q = q.lte('date', filters.au);
+    const { data, error } = await q.order('date', { ascending: false }).order('arrivee', { ascending: false });
+    if (error) {
+      console.error(error);
+      return [];
+    }
+    return data.map(p => ({
+      ...p,
+      empId: p.employe_id,
+      arrivee: p.arrivee?.slice(0, 8) || '',
+      depart: p.depart?.slice(0, 8) || null,
+    }));
+  }
+  let res = [..._pointages];
+  if (filters.date) res = res.filter(p => p.date === filters.date);
+  if (filters.empId) res = res.filter(p => p.empId === filters.empId);
+  if (filters.du) res = res.filter(p => p.date >= filters.du);
+  if (filters.au) res = res.filter(p => p.date <= filters.au);
+  return res.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * Insert new pointage
+ * @param {object} data - Pointage data
+ * @returns {Promise<object>} Created pointage
+ */
+async function dbInsertPointage(data) {
+  if (IS_CONFIGURED && db) {
+    const { data: res, error } = await db.from('pointages').insert({
+      employe_id: data.empId,
+      date: data.date,
+      arrivee: data.arrivee,
+      type: data.type || 'normal',
+      scan_method: data.scan_method || 'manuel',
+    }).select().single();
+    if (error) throw error;
+    return res;
+  }
+  const entry = { id: 'p' + Date.now(), ...data, depart: null };
+  _pointages.push(entry);
+  saveLocal();
+  return entry;
+}
+
+/**
+ * Update departure time
+ * @param {string} pointageId - Pointage ID
+ * @param {string} heure - Departure time
+ */
+async function dbUpdateDepart(pointageId, heure) {
+  if (IS_CONFIGURED && db) {
+    const { error } = await db.from('pointages').update({ depart: heure }).eq('id', pointageId);
+    if (error) throw error;
+    return;
+  }
+  const p = _pointages.find(x => x.id === pointageId);
+  if (p) {
+    p.depart = heure;
+    saveLocal();
+  }
+}
+
+/**
+ * Insert new employee
+ * @param {object} emp - Employee data
+ * @returns {Promise<object>} Created employee
+ */
+async function dbInsertEmploye(emp) {
+  if (IS_CONFIGURED && db) {
+    const { data, error } = await db.from('employes').insert(emp).select().single();
+    if (error) throw error;
+    return data;
+  }
+  const e = { id: 'e' + Date.now(), actif: true, ...emp };
+  _employes.push(e);
+  saveLocal();
+  return e;
+}
+
+/**
+ * Soft delete employee
+ * @param {string} id - Employee ID
+ */
+async function dbDeleteEmploye(id) {
+  if (IS_CONFIGURED && db) {
+    await db.from('employes').update({ actif: false }).eq('id', id);
+    return;
+  }
+  _employes = _employes.filter(e => e.id !== id);
+  _pointages = _pointages.filter(p => p.empId !== id);
+  saveLocal();
+}
+
+/**
+ * Update employee data
+ * @param {string} id - Employee ID
+ * @param {object} patch - Data to update
+ */
+async function dbUpdateEmploye(id, patch) {
+  if (IS_CONFIGURED && db) {
+    const { error } = await db.from('employes').update(patch).eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  const emp = _employes.find(e => e.id === id);
+  if (emp) {
+    Object.assign(emp, patch);
+    saveLocal();
+  }
+}
+
+// ── GESTION DU THÈME ────────────────────────────────────────────
+
+/**
+ * Apply theme to document
+ * @param {string} theme - 'light' or 'dark'
+ */
+function applyTheme(theme) {
+  const body = document.body;
+  body.classList.toggle('light-mode', theme === 'light');
+  body.classList.toggle('dark-mode', theme !== 'light');
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) btn.textContent = theme === 'light' ? 'Mode sombre' : 'Mode clair';
+  localStorage.setItem('rp2_theme', theme);
+}
+
+/**
+ * Toggle between light and dark theme
+ */
+function toggleTheme() {
+  const current = localStorage.getItem('rp2_theme') || 'dark';
+  applyTheme(current === 'light' ? 'dark' : 'light');
+}
+
+/**
+ * Initialize theme on app start
+ */
+function initTheme() {
+  const theme = localStorage.getItem('rp2_theme') || 'dark';
+  applyTheme(theme);
+}
+
+// ── AUTHENTIFICATION ────────────────────────────────────────────
+
+/**
+ * Check if user is authenticated
+ * @returns {Promise<boolean>} Authentication status
+ */
+async function checkAuth() {
+  if (!IS_CONFIGURED) return true; // Demo mode
+  const { data: { session } } = await db.auth.getSession();
+  return !!session;
+}
+
+/**
+ * Handle login form submission
+ */
+async function login() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pwd = document.getElementById('auth-pwd').value;
+  if (!IS_CONFIGURED) {
+    showApp();
+    return;
+  }
+  const { error } = await db.auth.signInWithPassword({ email, password: pwd });
+  if (error) {
+    const err = document.getElementById('auth-err');
+    err.textContent = 'Email ou mot de passe incorrect';
+    err.style.display = 'block';
+  } else {
+    showApp();
+  }
+}
+
+/**
+ * Handle logout
+ */
+async function logout() {
+  if (IS_CONFIGURED && db) await db.auth.signOut();
+  document.getElementById('app').classList.remove('ready');
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+// ── NAVIGATION ───────────────────────────────────────────────────
+
+/**
+ * Navigate to panel
+ * @param {string} id - Panel ID
+ */
+function goTo(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const panel = document.getElementById('panel-' + id);
+  if (panel) panel.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.textContent.toLowerCase().includes(id.slice(0, 4))) b.classList.add('active');
+  });
+  // Trigger panel-specific rendering
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'qr') renderQR();
+  if (id === 'employes') renderEmployes();
+  if (id === 'historique') renderHistorique();
+  if (id === 'absences') {
+    renderCal();
+    renderAbsenceReport();
+  }
+  if (id === 'pointer') refreshSelects();
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────────
+
+/**
+ * Render dashboard with stats and today's pointages
+ */
+async function renderDashboard() {
+  const auj = todayStr();
+  document.getElementById('todayDateLabel').textContent = JOURS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MOIS[new Date().getMonth()];
+  const semaine = new Date(); semaine.setDate(semaine.getDate() - 6);
+  const weekStart = semaine.toISOString().split('T')[0];
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+  const [employes, pointagesAuj, pointagesWeek, pointagesMonth] = await Promise.all([
+    dbGetEmployes(),
+    dbGetPointages({ date: auj }),
+    dbGetPointages({ du: weekStart, au: auj }),
+    dbGetPointages({ du: monthStart, au: auj })
+  ]);
+
+  // Calculate today's stats
+  const retards = pointagesAuj.filter(p => {
+    const emp = employes.find(e => e.id === (p.employe_id || p.empId));
+    const limite = heureToMin(emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT) + 15;
+    return heureToMin(p.arrivee.slice(0, 5)) > limite;
+  });
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat highlight"><div class="lbl">Présents</div><div class="val">${pointagesAuj.length}</div><div class="sub">sur ${employes.length} employés</div></div>
+    <div class="stat"><div class="lbl">Partis</div><div class="val">${pointagesAuj.filter(p => p.depart).length}</div><div class="sub">départ enregistré</div></div>
+    <div class="stat"><div class="lbl">Retards</div><div class="val">${retards.length}</div><div class="sub">arrivée tardive</div></div>
+    <div class="stat"><div class="lbl">Absents</div><div class="val">${Math.max(0, employes.length - pointagesAuj.length)}</div><div class="sub">non pointés</div></div>
+  `;
+
+  // Calculate punctuality rankings
+  const punctuality = employes.map(emp => {
+    const weekPts = pointagesWeek.filter(p => (p.employe_id || p.empId) === emp.id && p.arrivee);
+    const monthPts = pointagesMonth.filter(p => (p.employe_id || p.empId) === emp.id && p.arrivee);
+    const weekOnTime = weekPts.filter(p => {
+      const limite = heureToMin(emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT) + 15;
+      return heureToMin(p.arrivee.slice(0,5)) <= limite;
+    }).length;
+    const monthOnTime = monthPts.filter(p => {
+      const limite = heureToMin(emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT) + 15;
+      return heureToMin(p.arrivee.slice(0,5)) <= limite;
+    }).length;
+    return {
+      emp,
+      weekRate: weekPts.length ? Math.round(weekOnTime / weekPts.length * 100) : 0,
+      monthRate: monthPts.length ? Math.round(monthOnTime / monthPts.length * 100) : 0,
+      weekCount: weekPts.length,
+      monthCount: monthPts.length,
+    };
+  });
+
+  const topWeek = [...punctuality].sort((a,b) => b.weekRate - a.weekRate || b.weekCount - a.weekCount).slice(0, 3);
+  const topMonth = [...punctuality].sort((a,b) => b.monthRate - a.monthRate || b.monthCount - a.monthCount).slice(0, 3);
+
+  document.getElementById('punctualityWidget').innerHTML = `
+    <div style="display:grid;gap:14px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong>Cette semaine</strong><span style="font-size:12px;color:var(--text2);">Top 3 ponctualité</span></div>
+        ${topWeek.map((item, idx) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
+          <div style="display:flex;gap:10px;align-items:center;"><div class="avatar" style="background:${empColor(idx).bg};color:${empColor(idx).txt};width:30px;height:30px;font-size:11px;">${initials(item.emp.nom)}</div><div><strong style="font-size:13px;">${item.emp.nom}</strong><div style="font-size:11px;color:var(--text2);">${item.weekCount} pointages</div></div></div>
+          <div style="min-width:120px;"><div class="prog-bar"><div class="prog-fill" style="width:${item.weekRate}%;background:var(--green);"></div></div><div style="font-size:11px;color:var(--text2);text-align:right;">${item.weekRate}%</div></div>
+        </div>`).join('')}
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong>Ce mois</strong><span style="font-size:12px;color:var(--text2);">Champion ponctuel</span></div>
+        ${topMonth.map((item, idx) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
+          <div style="display:flex;gap:10px;align-items:center;"><div class="avatar" style="background:${empColor(idx+3).bg};color:${empColor(idx+3).txt};width:30px;height:30px;font-size:11px;">${initials(item.emp.nom)}</div><div><strong style="font-size:13px;">${item.emp.nom}</strong><div style="font-size:11px;color:var(--text2);">${item.monthCount} pointages</div></div></div>
+          <div style="min-width:120px;"><div class="prog-bar"><div class="prog-fill" style="width:${item.monthRate}%;background:var(--blue);"></div></div><div style="font-size:11px;color:var(--text2);text-align:right;">${item.monthRate}%</div></div>
+        </div>`).join('')}
+      </div>
+    </div>
+  `;
+
+  // Render today's table
+  const tbody = document.getElementById('todayTbody');
+  if (!pointagesAuj.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">Aucun pointage aujourd'hui</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = pointagesAuj.map(p => {
+    const empId = p.employe_id || p.empId;
+    const emp = employes.find(e => e.id === empId);
+    const empNom = emp ? emp.nom : (p.employes?.nom || '?');
+    const empPoste = emp ? (emp.poste || '') : (p.employes?.poste || '');
+    const idx = employes.findIndex(e => e.id === empId);
+    const c = empColor(idx < 0 ? 0 : idx);
+    const heureBase = emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT;
+    const estRetard = heureToMin(p.arrivee.slice(0, 5)) > heureToMin(heureBase) + 15;
+    const statut = p.type === 'conge' ? '<span class="badge blue">Congé</span>'
+      : p.depart ? '<span class="badge gray">Parti</span>'
+      : estRetard ? '<span class="badge amber">Retard</span>'
+      : '<span class="badge green">À l\'heure</span>';
+
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar" style="background:${c.bg};color:${c.txt};">${initials(empNom)}</div>
+        <div><div style="font-weight:600;font-size:13px;">${empNom}</div><div style="font-size:11px;color:var(--text2);">${empPoste}</div></div>
+      </div></td>
+      <td style="font-family:var(--mono);color:var(--gold);">${p.arrivee.slice(0,5)}</td>
+      <td style="font-family:var(--mono);color:var(--text2);">${p.depart ? p.depart.slice(0,5) : '—'}</td>
+      <td style="font-family:var(--mono);color:var(--text2);">${duree(p.arrivee, p.depart)}</td>
+      <td>${statut}</td>
+      <td>${!p.depart ? `<button class="btn sm success" onclick="pointerDepartId('${p.id}')">Pointer départ</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── POINTAGE ──────────────────────────────────────────────────────
+
+/**
+ * Handle manual arrival check-in
+ */
+async function pointerArrivee() {
+  const empId = document.getElementById('selEmp').value;
+  const type = document.getElementById('selType').value;
+  if (!empId) {
+    toast('Choisir un employé', 'err');
+    return;
+  }
+  const employes = await dbGetEmployes();
+  const emp = employes.find(e => e.id === empId);
+  const auj = todayStr();
+  const h = serverTime(); // heure officielle
+  try {
+    await dbInsertPointage({ empId, date: auj, arrivee: h, type, scan_method: 'manuel' });
+    toast(`${emp.nom} — arrivée à ${h.slice(0,5)}`);
+    renderDashboard();
+  } catch (err) {
+    if (err.code === '23505' || (err.message && err.message.includes('unique'))) {
+      toast(`${emp.nom} est déjà pointé aujourd'hui`, 'err');
+    } else {
+      toast(`Erreur : ${err.message || 'inconnue'}`, 'err');
+    }
+  }
+}
+
+/**
+ * Handle manual departure check-out
+ */
+async function pointerDepart() {
+  const empId = document.getElementById('selEmp').value;
+  if (!empId) {
+    toast('Choisir un employé', 'err');
+    return;
+  }
+  const employes = await dbGetEmployes();
+  const emp = employes.find(e => e.id === empId);
+  const pointages = await dbGetPointages({ date: todayStr(), empId });
+  const p = pointages.find(x => !x.depart);
+  if (!p) {
+    toast(`${emp.nom} n'a pas pointé l'arrivée ou est déjà parti`, 'err');
+    return;
+  }
+  const h = serverTime();
+  await dbUpdateDepart(p.id, h);
+  toast(`${emp.nom} — départ à ${h.slice(0,5)}`);
+  renderDashboard();
+}
+
+/**
+ * Handle departure for specific pointage ID
+ * @param {string} id - Pointage ID
+ */
+async function pointerDepartId(id) {
+  const h = serverTime();
+  await dbUpdateDepart(id, h);
+  toast(`Départ enregistré à ${h.slice(0,5)}`);
+  renderDashboard();
+}
+
+// ── QR CODES ──────────────────────────────────────────────────────
+
+/**
+ * Render QR codes for all employees
+ */
+async function renderQR() {
+  const employes = await dbGetEmployes();
+  const grid = document.getElementById('qrGrid');
+  if (!employes.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">Aucun employé — ajoutez-en dans l'onglet Employés</div>`;
+    return;
+  }
+  const expiry = 'Expire à minuit ce soir';
+  grid.innerHTML = employes.map((e, i) => {
+    const c = empColor(i);
+    const token = genToken(e.id);
+    return `<div class="qr-card">
+      <div class="avatar" style="background:${c.bg};color:${c.txt};width:40px;height:40px;font-size:14px;margin:0 auto;">${initials(e.nom)}</div>
+      <div class="qr-name" style="margin-top:10px;">${e.nom}</div>
+      <div class="qr-sub">${e.poste || '—'}</div>
+      <div class="qr-box" id="qr-${e.id}"></div>
+      <div class="qr-token">Token : ${token}</div>
+      <div class="qr-expires">${expiry}</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn sm" onclick="imprimerQR('${e.id}','${e.nom}','${e.poste||''}')">Imprimer</button>
+        <button class="btn sm" onclick="partagerQR('${e.id}','${e.nom}')">Partager</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Generate QR codes
+  setTimeout(() => {
+    employes.forEach(e => {
+      const el = document.getElementById('qr-' + e.id);
+      if (!el) return;
+      el.innerHTML = '';
+      try {
+        new QRCode(el, { text: qrUrl(e), width: 130, height: 130, correctLevel: QRCode.CorrectLevel.M });
+      } catch (ex) {
+        el.textContent = '[QR Error]';
+      }
+    });
+  }, 100);
+}
+
+/**
+ * Regenerate all QR codes
+ */
+async function regenererTousQR() {
+  toast('QR régénérés (token du jour)');
+  renderQR();
+}
+
+/**
+ * Print individual QR code
+ * @param {string} id - Employee ID
+ * @param {string} nom - Employee name
+ * @param {string} poste - Employee position
+ */
+async function imprimerQR(id, nom, poste) {
+  const el = document.getElementById('qr-' + id);
+  const canvas = el && el.querySelector('canvas');
+  if (!canvas) {
+    toast('QR non prêt', 'err');
+    return;
+  }
+  const today = new Date().toLocaleDateString('fr-FR');
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>QR - ${nom}</title>
+  <style>
+    body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff;}
+    .card{text-align:center;border:2px solid #1a1a2e;border-radius:16px;padding:32px 40px;}
+    h2{margin:0 0 4px;font-size:20px;color:#1a1a2e;}
+    p{color:#666;margin:4px 0;font-size:13px;}
+    img{display:block;margin:16px auto;width:200px;height:200px;}
+    .foot{margin-top:16px;font-size:11px;color:#999;border-top:1px solid #eee;padding-top:12px;}
+  </style></head><body>
+  <div class="card">
+    <h2>${nom}</h2>
+    <p>${poste}</p>
+    <img src="${canvas.toDataURL()}">
+    <p><strong>Scanner à l'arrivée ET au départ</strong></p>
+    <div class="foot">QR valable uniquement le ${today} · Se renouvelle chaque jour</div>
+  </div>
+  <script>window.onload=()=>window.print()<\/script></body></html>`);
+}
+
+/**
+ * Print all QR codes
+ */
+async function imprimerTousQR() {
+  const employes = await dbGetEmployes();
+  const items = employes.map(e => {
+    const el = document.getElementById('qr-' + e.id);
+    const c = el && el.querySelector('canvas');
+    return c ? `<div style="display:inline-block;text-align:center;margin:16px;border:1px solid #ddd;border-radius:12px;padding:20px;vertical-align:top;">
+      <img src="${c.toDataURL()}" style="width:150px;height:150px;display:block;margin:0 auto;">
+      <div style="font-weight:bold;margin-top:8px;font-size:14px;">${e.nom}</div>
+      <div style="color:#666;font-size:12px;">${e.poste || ''}</div>
+    </div>` : '';
+  }).join('');
+  const today = new Date().toLocaleDateString('fr-FR');
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>QR Codes</title></head><body style="font-family:sans-serif;padding:24px;">
+  <h1 style="margin-bottom:8px;">QR Codes — Registre de Présence</h1>
+  <p style="color:#666;margin-bottom:24px;">Valables uniquement le ${today}</p>
+  ${items}<script>window.onload=()=>window.print()<\/script></body></html>`);
+}
+
+/**
+ * Share QR code URL
+ * @param {string} id - Employee ID
+ * @param {string} nom - Employee name
+ */
+function partagerQR(id, nom) {
+  const url = qrUrl({ id });
+  const message = `QR de pointage pour ${nom} : ${url}`;
+  if (navigator.share) {
+    navigator.share({ title: 'QR Pointage', text: message, url });
+  } else {
+    const shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+    window.open(shareUrl, '_blank');
+  }
+}
+
+// ── EMPLOYÉS ──────────────────────────────────────────────────────
+
+/**
+ * Add new employee
+ */
+async function ajouterEmploye() {
+  const nom = document.getElementById('empNom').value.trim();
+  const poste = getChosenOption('empPosteSelect', 'empPosteCustom');
+  const dept = getChosenOption('empDeptSelect', 'empDeptCustom');
+  const heure = document.getElementById('empHeure').value || '08:00';
+  if (!nom) {
+    toast('Nom requis', 'err');
+    return;
+  }
+  if (!poste) {
+    toast('Poste requis', 'err');
+    return;
+  }
+  if (!dept) {
+    toast('Département requis', 'err');
+    return;
+  }
+  try {
+    saveOption('postes', poste);
+    saveOption('departements', dept);
+    await dbInsertEmploye({ nom, poste, departement: dept, heure_arrivee: heure, actif: true });
+    document.getElementById('empNom').value = '';
+    document.getElementById('empPosteSelect').value = '';
+    document.getElementById('empPosteCustom').value = '';
+    document.getElementById('empDeptSelect').value = '';
+    document.getElementById('empDeptCustom').value = '';
+    document.getElementById('empPosteCustom').style.display = 'none';
+    document.getElementById('empDeptCustom').style.display = 'none';
+    toast(`${nom} ajouté`);
+    renderEmployes();
+    refreshSelects();
+  } catch (err) {
+    toast(`Erreur : ${err.message || ''}`, 'err');
+  }
+}
+
+/**
+ * Render employees list
+ */
+async function renderEmployes() {
+  const employes = await dbGetEmployes();
+  document.getElementById('empCountLabel').textContent = employes.length + ' employé' + (employes.length > 1 ? 's' : '');
+  const el = document.getElementById('empList');
+  if (!employes.length) {
+    el.innerHTML = '<div class="empty">Aucun employé enregistré</div>';
+    return;
+  }
+  el.innerHTML = employes.map((e, i) => {
+    const c = empColor(i);
+    return `<div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:0.5px solid var(--border);">
+      <div class="avatar" style="background:${c.bg};color:${c.txt};width:38px;height:38px;">${initials(e.nom)}</div>
+      <div style="flex:1;">
+        <div style="font-size:14px;font-weight:600;">${e.nom}</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:2px;">${e.poste || '—'} ${e.departement ? '· ' + e.departement : ''} · Arrivée ${e.heure_arrivee || e.heure || '08:00'}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn sm" onclick="editerEmploye('${e.id}')">Modifier</button>
+        <button class="btn sm danger" onclick="demanderSupprimer('${e.id}')">Supprimer</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/**
+ * Show delete confirmation modal
+ * @param {string} id - Employee ID
+ */
+function demanderSupprimer(id) {
+  _deletingId = id;
+  document.getElementById('modalDel').classList.add('open');
+}
+
+/**
+ * Confirm employee deletion
+ */
+async function confirmerSupprimer() {
+  if (!_deletingId) return;
+  await dbDeleteEmploye(_deletingId);
+  _deletingId = null;
+  document.getElementById('modalDel').classList.remove('open');
+  toast('Employé supprimé');
+  renderEmployes();
+  refreshSelects();
+  renderQR();
+}
+
+/**
+ * Refresh all select elements with employee data
+ */
+async function refreshSelects() {
+  const employes = await dbGetEmployes();
+  ['selEmp', 'filtEmp', 'calEmpSel'].forEach(id => {
+    const s = document.getElementById(id);
+    if (!s) return;
+    const cur = s.value;
+    s.innerHTML = id === 'selEmp' ? '<option value="">— Choisir —</option>' : '<option value="">Tous les employés</option>';
+    employes.forEach(e => {
+      const o = document.createElement('option');
+      o.value = e.id;
+      o.textContent = e.nom;
+      s.appendChild(o);
+    });
+    s.value = cur;
+  });
+  const postes = loadOptionList('postes');
+  const depts = loadOptionList('departements');
+  populateOptionSelect(document.getElementById('empPosteSelect'), postes, 'Poste');
+  populateOptionSelect(document.getElementById('empDeptSelect'), depts, 'Département');
+  populateOptionSelect(document.getElementById('empEditPosteSelect'), postes, 'Poste');
+  populateOptionSelect(document.getElementById('empEditDeptSelect'), depts, 'Département');
+  renderConfig();
+}
+
+/**
+ * Open edit modal for employee
+ * @param {string} id - Employee ID
+ */
+async function editerEmploye(id) {
+  const employes = await dbGetEmployes();
+  const emp = employes.find(e => e.id === id);
+  if (!emp) return;
+  _editingId = id;
+  populateOptionSelect(document.getElementById('empEditPosteSelect'), loadOptionList('postes'), 'Poste');
+  populateOptionSelect(document.getElementById('empEditDeptSelect'), loadOptionList('departements'), 'Département');
+  document.getElementById('empEditNom').value = emp.nom || '';
+  document.getElementById('empEditHeure').value = emp.heure_arrivee || emp.heure || '08:00';
+  if (emp.poste && loadOptionList('postes').includes(emp.poste)) {
+    document.getElementById('empEditPosteSelect').value = emp.poste;
+    document.getElementById('empEditPosteCustom').style.display = 'none';
+    document.getElementById('empEditPosteCustom').value = '';
+  } else {
+    document.getElementById('empEditPosteSelect').value = '__autre__';
+    document.getElementById('empEditPosteCustom').style.display = 'block';
+    document.getElementById('empEditPosteCustom').value = emp.poste || '';
+  }
+  if (emp.departement && loadOptionList('departements').includes(emp.departement)) {
+    document.getElementById('empEditDeptSelect').value = emp.departement;
+    document.getElementById('empEditDeptCustom').style.display = 'none';
+    document.getElementById('empEditDeptCustom').value = '';
+  } else {
+    document.getElementById('empEditDeptSelect').value = '__autre__';
+    document.getElementById('empEditDeptCustom').style.display = 'block';
+    document.getElementById('empEditDeptCustom').value = emp.departement || '';
+  }
+  document.getElementById('modalEdit').classList.add('open');
+}
+
+/**
+ * Save employee edits
+ */
+async function enregistrerEdition() {
+  if (!_editingId) return;
+  const nom = document.getElementById('empEditNom').value.trim();
+  const poste = getChosenOption('empEditPosteSelect', 'empEditPosteCustom');
+  const dept = getChosenOption('empEditDeptSelect', 'empEditDeptCustom');
+  const heure = document.getElementById('empEditHeure').value || '08:00';
+  if (!nom) {
+    toast('Nom requis', 'err');
+    return;
+  }
+  if (!poste) {
+    toast('Poste requis', 'err');
+    return;
+  }
+  if (!dept) {
+    toast('Département requis', 'err');
+    return;
+  }
+  saveOption('postes', poste);
+  saveOption('departements', dept);
+  await dbUpdateEmploye(_editingId, { nom, poste, departement: dept, heure_arrivee: heure });
+  document.getElementById('modalEdit').classList.remove('open');
+  toast('Employé mis à jour');
+  renderEmployes();
+  refreshSelects();
+  renderQR();
+  renderDashboard();
+}
+
+// ── HISTORIQUE ────────────────────────────────────────────────────
+
+/**
+ * Render pointage history
+ * @param {object} filters - Filter options
+ */
+async function renderHistorique(filters = {}) {
+  const employes = await dbGetEmployes();
+  const pointages = await dbGetPointages(filters);
+  const tbody = document.getElementById('histTbody');
+  if (!pointages.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">Aucun pointage</td></tr>';
+    return;
+  }
+  tbody.innerHTML = pointages.map(p => {
+    const empId = p.employe_id || p.empId;
+    const emp = employes.find(e => e.id === empId);
+    const nom = emp ? emp.nom : (p.employes?.nom || '?');
+    const poste = emp ? (emp.poste || '') : (p.employes?.poste || '');
+    const heureBase = emp?.heure_arrivee || HEURE_LIMITE_DEFAULT;
+    const retard = heureToMin(p.arrivee.slice(0, 5)) > heureToMin(heureBase) + 15;
+    return `<tr>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--text2);">${p.date}</td>
+      <td style="font-weight:600;">${nom}</td>
+      <td style="color:var(--text2);">${poste}</td>
+      <td style="font-family:var(--mono);color:var(--gold);">${p.arrivee.slice(0,5)}</td>
+      <td style="font-family:var(--mono);color:var(--text2);">${p.depart ? p.depart.slice(0,5) : '—'}</td>
+      <td style="font-family:var(--mono);color:var(--text2);">${duree(p.arrivee, p.depart)}</td>
+      <td>${retard ? '<span class="badge amber">Retard</span>' : '<span class="badge green">OK</span>'}</td>
+      <td><span class="badge gray">${p.type || 'normal'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+/**
+ * Apply history filters
+ */
+async function filtrerHistorique() {
+  await renderHistorique({
+    empId: document.getElementById('filtEmp').value || undefined,
+    du: document.getElementById('filtDu').value || undefined,
+    au: document.getElementById('filtAu').value || undefined,
+  });
+}
+
+/**
+ * Export history to CSV
+ */
+async function exporterCSV() {
+  const employes = await dbGetEmployes();
+  const pointages = await dbGetPointages({
+    du: document.getElementById('filtDu').value || undefined,
+    au: document.getElementById('filtAu').value || undefined,
+  });
+  const rows = [['Date','Employé','Poste','Arrivée','Départ','Durée','Statut','Type','Méthode']];
+  pointages.forEach(p => {
+    const empId = p.employe_id || p.empId;
+    const emp = employes.find(e => e.id === empId);
+    const nom = emp ? emp.nom : '?';
+    const poste = emp ? (emp.poste || '') : '';
+    const heureBase = emp?.heure_arrivee || HEURE_LIMITE_DEFAULT;
+    const retard = heureToMin(p.arrivee.slice(0, 5)) > heureToMin(heureBase) + 15;
+    rows.push([p.date, nom, poste, p.arrivee.slice(0,5), p.depart ? p.depart.slice(0,5) : '', duree(p.arrivee, p.depart), retard ? 'Retard' : 'OK', p.type || 'normal', p.scan_method || 'manuel']);
+  });
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'presence_' + todayStr() + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Export CSV réussi');
+}
+
+// ── CALENDRIER ABSENCES ──────────────────────────────────────────
+
+/**
+ * Go to previous month
+ */
+function calPrev() {
+  calMonth--;
+  if (calMonth < 0) {
+    calMonth = 11;
+    calYear--;
+  }
+  renderCal();
+  renderAbsenceReport();
+}
+
+/**
+ * Go to next month
+ */
+function calNext() {
+  calMonth++;
+  if (calMonth > 11) {
+    calMonth = 0;
+    calYear++;
+  }
+  renderCal();
+  renderAbsenceReport();
+}
+
+/**
+ * Render calendar grid
+ */
+async function renderCal() {
+  document.getElementById('calTitle').textContent = MOIS[calMonth] + ' ' + calYear;
+  const empId = document.getElementById('calEmpSel')?.value;
+  const du = calYear + '-' + pad(calMonth + 1) + '-01';
+  const lastDay = new Date(calYear, calMonth + 1, 0).getDate();
+  const au = calYear + '-' + pad(calMonth + 1) + '-' + pad(lastDay);
+  const pointages = await dbGetPointages({ du, au, empId: empId || undefined });
+  const employes = await dbGetEmployes();
+  const today = todayStr();
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const start = (firstDay + 6) % 7;
+  const grid = document.getElementById('calGrid');
+  let html = '';
+  for (let i = 0; i < start; i++) html += `<div class="cal-day other"></div>`;
+  for (let d = 1; d <= lastDay; d++) {
+    const ds = calYear + '-' + pad(calMonth + 1) + '-' + pad(d);
+    const dow = new Date(calYear, calMonth, d).getDay();
+    const isWeekend = dow === 0;
+    const dayPts = pointages.filter(p => p.date === ds);
+    let dot = '';
+    if (dayPts.length > 0) {
+      const hasRetard = dayPts.some(p => {
+        const emp = employes.find(e => e.id === (p.employe_id || p.empId));
+        return heureToMin(p.arrivee.slice(0,5)) > heureToMin(emp?.heure_arrivee || HEURE_LIMITE_DEFAULT) + 15;
+      });
+      dot = `<div class="dot ${hasRetard ? 'a' : 'g'}"></div>`;
+    } else if (!isWeekend && ds < today) {
+      dot = `<div class="dot r"></div>`;
+    }
+    html += `<div class="cal-day${ds === today ? ' today' : ''}${isWeekend ? ' weekend' : ''}">${d}${dot}</div>`;
+  }
+  grid.innerHTML = html;
+}
+
+/**
+ * Render absence report table
+ */
+async function renderAbsenceReport() {
+  const employes = await dbGetEmployes();
+  const el = document.getElementById('absenceReport');
+  if (!employes.length) {
+    el.innerHTML = '<div class="empty">Aucun employé</div>';
+    return;
+  }
+  const lastDay = new Date(calYear, calMonth + 1, 0).getDate();
+  const du = calYear + '-' + pad(calMonth + 1) + '-01';
+  const au = calYear + '-' + pad(calMonth + 1) + '-' + pad(lastDay);
+  const pointages = await dbGetPointages({ du, au });
+  const now = new Date();
+
+  const rows = employes.map(emp => {
+    let presents = 0, retards = 0, absents = 0;
+    for (let d = 1; d <= lastDay; d++) {
+      const date = new Date(calYear, calMonth, d);
+      if (date.getDay() === 0) continue; // dimanche = repos
+      if (date > now) continue;
+      const ds = calYear + '-' + pad(calMonth + 1) + '-' + pad(d);
+      const p = pointages.find(pt => (pt.employe_id || pt.empId) === emp.id && pt.date === ds);
+      if (p) {
+        heureToMin(p.arrivee.slice(0,5)) > heureToMin(emp.heure_arrivee || HEURE_LIMITE_DEFAULT) + 15 ? retards++ : presents++;
+      } else {
+        absents++;
+      }
+    }
+    return { emp, presents, retards, absents };
+  });
+
+  el.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Employé</th><th>Présents</th><th>Retards</th><th>Absents</th><th>Taux</th></tr></thead>
+    <tbody>${rows.map((r, i) => {
+      const total = r.presents + r.retards + r.absents;
+      const taux = total ? Math.round((r.presents + r.retards) / total * 100) : 0;
+      const c = empColor(i);
+      const col = taux > 80 ? 'var(--green)' : taux > 50 ? 'var(--amber)' : 'var(--red)';
+      return `<tr>
+        <td><div style="display:flex;align-items:center;gap:10px;">
+          <div class="avatar" style="background:${c.bg};color:${c.txt};width:30px;height:30px;font-size:11px;">${initials(r.emp.nom)}</div>
+          <span style="font-weight:600;">${r.emp.nom}</span>
+        </div></td>
+        <td><span class="badge green">${r.presents}</span></td>
+        <td><span class="badge amber">${r.retards}</span></td>
+        <td><span class="badge red">${r.absents}</span></td>
+        <td><div style="display:flex;align-items:center;gap:10px;">
+          <div class="prog-bar"><div class="prog-fill" style="width:${taux}%;background:${col};"></div></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--text2);min-width:36px;">${taux}%</span>
+        </div></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+// ── CONFIG ────────────────────────────────────────────────────────
+
+/**
+ * Render config panel
+ */
+function renderConfig() {
+  const postes = loadOptionList('postes');
+  const depts = loadOptionList('departements');
+  const posteList = document.getElementById('posteList');
+  const deptList = document.getElementById('deptList');
+  if (posteList) {
+    posteList.innerHTML = postes.length
+      ? postes.map(item => `<div class="info-row"><span>${item}</span><button class="btn sm danger" onclick="supprimerOption('postes','${item.replace(/'/g,"\\'")}')">Supprimer</button></div>`).join('')
+      : '<div class="empty">Aucun poste ajouté</div>';
+  }
+  if (deptList) {
+    deptList.innerHTML = depts.length
+      ? depts.map(item => `<div class="info-row"><span>${item}</span><button class="btn sm danger" onclick="supprimerOption('departements','${item.replace(/'/g,"\\'")}')">Supprimer</button></div>`).join('')
+      : '<div class="empty">Aucun département ajouté</div>';
+  }
+}
+
+/**
+ * Add new option
+ * @param {string} key - 'postes' or 'departements'
+ */
+function ajouterOption(key) {
+  const inputId = key === 'postes' ? 'newPoste' : 'newDept';
+  const value = document.getElementById(inputId).value.trim();
+  if (!value) {
+    toast('Valeur requise', 'err');
+    return;
+  }
+  saveOption(key, value);
+  document.getElementById(inputId).value = '';
+  refreshSelects();
+  toast((key === 'postes' ? 'Poste' : 'Département') + ' ajouté');
+}
+
+/**
+ * Remove option
+ * @param {string} key - 'postes' or 'departements'
+ * @param {string} value - Option value
+ */
+function supprimerOption(key, value) {
+  const list = loadOptionList(key).filter(item => item !== value);
+  localStorage.setItem('rp2_' + key, JSON.stringify(list));
+  refreshSelects();
+  toast((key === 'postes' ? 'Poste' : 'Département') + ' supprimé');
+}
+
+// ── SCAN QR (PAGE PUBLIQUE) ───────────────────────────────────────
+
+/**
+ * Handle QR scan from URL parameters
+ */
+async function handleScan() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('t');
+  const empId = params.get('e');
+  const box = document.getElementById('scan-box');
+
+  if (!token || !empId) {
+    box.innerHTML = `<div class="scan-icon scan-result-err">✗</div>
+      <div class="scan-name scan-result-err">QR invalide</div>
+      <div class="scan-action">Ce QR code est incorrect ou expiré.</div>`;
+    return;
+  }
+
+  if (!verifierToken(token, empId)) {
+    box.innerHTML = `<div class="scan-icon scan-result-err">⚠</div>
+      <div class="scan-name scan-result-err">QR expiré</div>
+      <div class="scan-action">Ce QR code est valable uniquement le jour de sa génération.<br>Demande un nouveau QR à l'administrateur.</div>`;
+    return;
+  }
+
+  // Valid token - get employee and check in/out
+  try {
+    let emp = null;
+    if (IS_CONFIGURED && db) {
+      const { data } = await db.from('employes').select('*').eq('id', empId).single();
+      emp = data;
+    } else {
+      emp = _employes.find(e => e.id === empId);
+    }
+    if (!emp) throw new Error('Employé introuvable');
+
+    const auj = todayStr();
+    // Check if already checked in today
+    let existingPointage = null;
+    if (IS_CONFIGURED && db) {
+      const { data } = await db.from('pointages').select('*').eq('employe_id', empId).eq('date', auj).single();
+      existingPointage = data;
+    } else {
+      existingPointage = _pointages.find(p => p.empId === empId && p.date === auj);
+    }
+
+    const h = serverTime();
+
+    if (!existingPointage) {
+      // First scan = arrival
+      await dbInsertPointage({ empId, date: auj, arrivee: h, type: 'normal', scan_method: 'qr' });
+      box.innerHTML = `<div class="scan-icon scan-result-ok">✓</div>
+        <div class="scan-name scan-result-ok">${emp.nom}</div>
+        <div class="scan-action" style="color:var(--green);">Arrivée enregistrée</div>
+        <div class="scan-time">${h.slice(0,5)}</div>`;
+    } else if (!existingPointage.depart) {
+      // Second scan = departure
+      await dbUpdateDepart(existingPointage.id, h);
+      const dur = duree(existingPointage.arrivee, h);
+      box.innerHTML = `<div class="scan-icon scan-result-ok">✓</div>
+        <div class="scan-name scan-result-ok">${emp.nom}</div>
+        <div class="scan-action" style="color:var(--text2);">Départ enregistré · Durée : ${dur}</div>
+        <div class="scan-time">${h.slice(0,5)}</div>`;
+    } else {
+      box.innerHTML = `<div class="scan-icon scan-result-err">ℹ</div>
+        <div class="scan-name">${emp.nom}</div>
+        <div class="scan-action">Vous avez déjà pointé l'arrivée et le départ aujourd'hui.</div>`;
+    }
+  } catch (err) {
+    box.innerHTML = `<div class="scan-icon scan-result-err">✗</div>
+      <div class="scan-name scan-result-err">Erreur</div>
+      <div class="scan-action">${err.message}</div>`;
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────
+
+/**
+ * Show toast notification
+ * @param {string} msg - Message to display
+ * @param {string} type - 'ok' or 'err'
+ */
+function toast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = '', 3000);
+}
+
+// ── INITIALISATION ────────────────────────────────────────────────
+
+/**
+ * Show main app interface
+ */
+function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('app').classList.add('ready');
+  if (!IS_CONFIGURED) document.getElementById('setup-banner').style.display = 'block';
+  refreshSelects();  // Set default dates
+  const today = new Date();
+  const first = new Date(today.getFullYear(), today.getMonth(), 1);
+  document.getElementById('filtDu').value = first.toISOString().split('T')[0];
+  document.getElementById('filtAu').value = today.toISOString().split('T')[0];
+  renderHistorique();
+}
+
+/**
+ * Application initialization
+ */
+async function init() {
+  initTheme();
+  // Check for QR scan mode
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('t') && params.get('e')) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('scan-page').style.display = 'flex';
+    await handleScan();
+    return;
+  }
+
+  // Admin mode
+  if (!IS_CONFIGURED) {
+    document.getElementById('loading').style.display = 'none';
+    showApp();
+    return;
+  }
+
+  const authed = await checkAuth();
+  document.getElementById('loading').style.display = 'none';
+  if (authed) {
+    showApp();
+  } else {
+    document.getElementById('auth-screen').style.display = 'flex';
+  }
+}
+
+init();
 
 // Supabase client
 let db = null;
@@ -743,6 +2171,142 @@ async function dbDeleteEmploye(id) {
   saveLocal();
 }
 
+function loadOptionList(key) {
+  return JSON.parse(localStorage.getItem('rp2_' + key) || '[]');
+}
+
+function saveOption(key, value) {
+  if (!value) return;
+  const list = loadOptionList(key);
+  if (list.includes(value)) return;
+  list.unshift(value);
+  if (list.length > 20) list.length = 20;
+  localStorage.setItem('rp2_' + key, JSON.stringify(list));
+}
+
+function populateOptionSelect(el, items, label) {
+  if (!el) return;
+  const options = [`<option value="">— ${label} —</option>`, `<option value="__autre__">Ajouter...</option>`];
+  items.forEach(item => options.push(`<option value="${item}">${item}</option>`));
+  el.innerHTML = options.join('');
+}
+
+function getChosenOption(selectId, customId) {
+  const select = document.getElementById(selectId);
+  const custom = document.getElementById(customId);
+  if (!select) return '';
+  if (select.value === '__autre__') return custom?.value.trim() || '';
+  return select.value;
+}
+
+function toggleCustomField(selectId, customId) {
+  const select = document.getElementById(selectId);
+  const custom = document.getElementById(customId);
+  if (!select || !custom) return;
+  if (select.value === '__autre__') {
+    custom.style.display = 'block';
+    custom.focus();
+  } else {
+    custom.style.display = 'none';
+    custom.value = '';
+  }
+}
+
+async function dbUpdateEmploye(id, patch) {
+  if (IS_CONFIGURED && db) {
+    const { error } = await db.from('employes').update(patch).eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  const emp = _employes.find(e => e.id === id);
+  if (emp) {
+    Object.assign(emp, patch);
+    saveLocal();
+  }
+}
+
+let _editingId = null;
+
+async function editerEmploye(id) {
+  const employes = await dbGetEmployes();
+  const emp = employes.find(e => e.id === id);
+  if (!emp) return;
+  _editingId = id;
+  populateOptionSelect(document.getElementById('empEditPosteSelect'), loadOptionList('postes'), 'Poste');
+  populateOptionSelect(document.getElementById('empEditDeptSelect'), loadOptionList('departements'), 'Département');
+  document.getElementById('empEditNom').value = emp.nom || '';
+  document.getElementById('empEditHeure').value = emp.heure_arrivee || emp.heure || '08:00';
+  if (emp.poste && loadOptionList('postes').includes(emp.poste)) {
+    document.getElementById('empEditPosteSelect').value = emp.poste;
+    document.getElementById('empEditPosteCustom').style.display = 'none';
+    document.getElementById('empEditPosteCustom').value = '';
+  } else {
+    document.getElementById('empEditPosteSelect').value = '__autre__';
+    document.getElementById('empEditPosteCustom').style.display = 'block';
+    document.getElementById('empEditPosteCustom').value = emp.poste || '';
+  }
+  if (emp.departement && loadOptionList('departements').includes(emp.departement)) {
+    document.getElementById('empEditDeptSelect').value = emp.departement;
+    document.getElementById('empEditDeptCustom').style.display = 'none';
+    document.getElementById('empEditDeptCustom').value = '';
+  } else {
+    document.getElementById('empEditDeptSelect').value = '__autre__';
+    document.getElementById('empEditDeptCustom').style.display = 'block';
+    document.getElementById('empEditDeptCustom').value = emp.departement || '';
+  }
+  document.getElementById('modalEdit').classList.add('open');
+}
+
+async function enregistrerEdition() {
+  if (!_editingId) return;
+  const nom = document.getElementById('empEditNom').value.trim();
+  const poste = getChosenOption('empEditPosteSelect', 'empEditPosteCustom');
+  const dept = getChosenOption('empEditDeptSelect', 'empEditDeptCustom');
+  const heure = document.getElementById('empEditHeure').value || '08:00';
+  if (!nom) { toast('Nom requis', 'err'); return; }
+  if (!poste) { toast('Poste requis', 'err'); return; }
+  if (!dept) { toast('Département requis', 'err'); return; }
+  saveOption('postes', poste);
+  saveOption('departements', dept);
+  await dbUpdateEmploye(_editingId, { nom, poste, departement: dept, heure_arrivee: heure });
+  document.getElementById('modalEdit').classList.remove('open');
+  toast('Employé mis à jour');
+  renderEmployes();
+  refreshSelects();
+  renderQR();
+  renderDashboard();
+}
+
+function partagerQR(id, nom) {
+  const url = qrUrl({ id });
+  const message = `QR de pointage pour ${nom} : ${url}`;
+  if (navigator.share) {
+    navigator.share({ title: 'QR Pointage', text: message, url });
+  } else {
+    const shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+    window.open(shareUrl, '_blank');
+  }
+}
+
+function applyTheme(theme) {
+  const body = document.body;
+  body.classList.toggle('light-mode', theme === 'light');
+  body.classList.toggle('dark-mode', theme !== 'light');
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) btn.textContent = theme === 'light' ? 'Mode sombre' : 'Mode clair';
+  localStorage.setItem('rp2_theme', theme);
+}
+
+function toggleTheme() {
+  const current = localStorage.getItem('rp2_theme') || 'dark';
+  applyTheme(current === 'light' ? 'dark' : 'light');
+}
+
+function initTheme() {
+  const theme = localStorage.getItem('rp2_theme') || 'dark';
+  applyTheme(theme);
+}
+
 // ── AUTH ─────────────────────────────────────────────────────────
 async function checkAuth() {
   if (!IS_CONFIGURED) return true; // mode démo
@@ -794,9 +2358,14 @@ function goTo(id) {
 async function renderDashboard() {
   const auj = todayStr();
   document.getElementById('todayDateLabel').textContent = JOURS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MOIS[new Date().getMonth()];
-  const [employes, pointagesAuj] = await Promise.all([
+  const semaine = new Date(); semaine.setDate(semaine.getDate() - 6);
+  const weekStart = semaine.toISOString().split('T')[0];
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+  const [employes, pointagesAuj, pointagesWeek, pointagesMonth] = await Promise.all([
     dbGetEmployes(),
-    dbGetPointages({ date: auj })
+    dbGetPointages({ date: auj }),
+    dbGetPointages({ du: weekStart, au: auj }),
+    dbGetPointages({ du: monthStart, au: auj })
   ]);
 
   const retards = pointagesAuj.filter(p => {
@@ -810,6 +2379,47 @@ async function renderDashboard() {
     <div class="stat"><div class="lbl">Partis</div><div class="val">${pointagesAuj.filter(p => p.depart).length}</div><div class="sub">départ enregistré</div></div>
     <div class="stat"><div class="lbl">Retards</div><div class="val">${retards.length}</div><div class="sub">arrivée tardive</div></div>
     <div class="stat"><div class="lbl">Absents</div><div class="val">${Math.max(0, employes.length - pointagesAuj.length)}</div><div class="sub">non pointés</div></div>
+  `;
+
+  const punctuality = employes.map(emp => {
+    const weekPts = pointagesWeek.filter(p => (p.employe_id || p.empId) === emp.id && p.arrivee);
+    const monthPts = pointagesMonth.filter(p => (p.employe_id || p.empId) === emp.id && p.arrivee);
+    const weekOnTime = weekPts.filter(p => {
+      const limite = heureToMin(emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT) + 15;
+      return heureToMin(p.arrivee.slice(0,5)) <= limite;
+    }).length;
+    const monthOnTime = monthPts.filter(p => {
+      const limite = heureToMin(emp?.heure_arrivee || emp?.heure || HEURE_LIMITE_DEFAULT) + 15;
+      return heureToMin(p.arrivee.slice(0,5)) <= limite;
+    }).length;
+    return {
+      emp,
+      weekRate: weekPts.length ? Math.round(weekOnTime / weekPts.length * 100) : 0,
+      monthRate: monthPts.length ? Math.round(monthOnTime / monthPts.length * 100) : 0,
+      weekCount: weekPts.length,
+      monthCount: monthPts.length,
+    };
+  });
+
+  const topWeek = [...punctuality].sort((a,b) => b.weekRate - a.weekRate || b.weekCount - a.weekCount).slice(0, 3);
+  const topMonth = [...punctuality].sort((a,b) => b.monthRate - a.monthRate || b.monthCount - a.monthCount).slice(0, 3);
+  document.getElementById('punctualityWidget').innerHTML = `
+    <div style="display:grid;gap:14px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong>Cette semaine</strong><span style="font-size:12px;color:var(--text2);">Top 3 ponctualité</span></div>
+        ${topWeek.map((item, idx) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
+          <div style="display:flex;gap:10px;align-items:center;"><div class="avatar" style="background:${empColor(idx).bg};color:${empColor(idx).txt};width:30px;height:30px;font-size:11px;">${initials(item.emp.nom)}</div><div><strong style="font-size:13px;">${item.emp.nom}</strong><div style="font-size:11px;color:var(--text2);">${item.weekCount} pointages</div></div></div>
+          <div style="min-width:120px;"><div class="prog-bar"><div class="prog-fill" style="width:${item.weekRate}%;background:var(--green);"></div></div><div style="font-size:11px;color:var(--text2);text-align:right;">${item.weekRate}%</div></div>
+        </div>`).join('')}
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong>Ce mois</strong><span style="font-size:12px;color:var(--text2);">Champion ponctuel</span></div>
+        ${topMonth.map((item, idx) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
+          <div style="display:flex;gap:10px;align-items:center;"><div class="avatar" style="background:${empColor(idx+3).bg};color:${empColor(idx+3).txt};width:30px;height:30px;font-size:11px;">${initials(item.emp.nom)}</div><div><strong style="font-size:13px;">${item.emp.nom}</strong><div style="font-size:11px;color:var(--text2);">${item.monthCount} pointages</div></div></div>
+          <div style="min-width:120px;"><div class="prog-bar"><div class="prog-fill" style="width:${item.monthRate}%;background:var(--blue);"></div></div><div style="font-size:11px;color:var(--text2);text-align:right;">${item.monthRate}%</div></div>
+        </div>`).join('')}
+      </div>
+    </div>
   `;
 
   const tbody = document.getElementById('todayTbody');
@@ -908,8 +2518,9 @@ async function renderQR() {
       <div class="qr-box" id="qr-${e.id}"></div>
       <div class="qr-token">Token : ${token}</div>
       <div class="qr-expires">${expiry}</div>
-      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
         <button class="btn sm" onclick="imprimerQR('${e.id}','${e.nom}','${e.poste||''}')">Imprimer</button>
+        <button class="btn sm" onclick="partagerQR('${e.id}','${e.nom}')">Partager</button>
       </div>
     </div>`;
   }).join('');
@@ -981,13 +2592,23 @@ let _deletingId = null;
 
 async function ajouterEmploye() {
   const nom = document.getElementById('empNom').value.trim();
-  const poste = document.getElementById('empPoste').value.trim();
-  const dept = document.getElementById('empDept').value.trim();
+  const poste = getChosenOption('empPosteSelect', 'empPosteCustom');
+  const dept = getChosenOption('empDeptSelect', 'empDeptCustom');
   const heure = document.getElementById('empHeure').value || '08:00';
   if (!nom) { toast('Nom requis', 'err'); return; }
+  if (!poste) { toast('Poste requis', 'err'); return; }
+  if (!dept) { toast('Département requis', 'err'); return; }
   try {
+    saveOption('postes', poste);
+    saveOption('departements', dept);
     await dbInsertEmploye({ nom, poste, departement: dept, heure_arrivee: heure, actif: true });
-    ['empNom','empPoste','empDept'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('empNom').value = '';
+    document.getElementById('empPosteSelect').value = '';
+    document.getElementById('empPosteCustom').value = '';
+    document.getElementById('empDeptSelect').value = '';
+    document.getElementById('empDeptCustom').value = '';
+    document.getElementById('empPosteCustom').style.display = 'none';
+    document.getElementById('empDeptCustom').style.display = 'none';
     toast(nom + ' ajouté');
     renderEmployes();
     refreshSelects();
@@ -1009,7 +2630,10 @@ async function renderEmployes() {
         <div style="font-size:14px;font-weight:600;">${e.nom}</div>
         <div style="font-size:12px;color:var(--text2);margin-top:2px;">${e.poste || '—'} ${e.departement ? '· ' + e.departement : ''} · Arrivée ${e.heure_arrivee || e.heure || '08:00'}</div>
       </div>
-      <button class="btn sm danger" onclick="demanderSupprimer('${e.id}')">Supprimer</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn sm" onclick="editerEmploye('${e.id}')">Modifier</button>
+        <button class="btn sm danger" onclick="demanderSupprimer('${e.id}')">Supprimer</button>
+      </div>
     </div>`;
   }).join('');
 }
@@ -1044,6 +2668,47 @@ async function refreshSelects() {
     });
     s.value = cur;
   });
+  const postes = loadOptionList('postes');
+  const depts = loadOptionList('departements');
+  populateOptionSelect(document.getElementById('empPosteSelect'), postes, 'Poste');
+  populateOptionSelect(document.getElementById('empDeptSelect'), depts, 'Département');
+  populateOptionSelect(document.getElementById('empEditPosteSelect'), postes, 'Poste');
+  populateOptionSelect(document.getElementById('empEditDeptSelect'), depts, 'Département');
+  renderConfig();
+}
+
+function renderConfig() {
+  const postes = loadOptionList('postes');
+  const depts = loadOptionList('departements');
+  const posteList = document.getElementById('posteList');
+  const deptList = document.getElementById('deptList');
+  if (posteList) {
+    posteList.innerHTML = postes.length
+      ? postes.map(item => `<div class="info-row"><span>${item}</span><button class="btn sm danger" onclick="supprimerOption('postes','${item.replace(/'/g,"\\'")}')">Supprimer</button></div>`).join('')
+      : '<div class="empty">Aucun poste ajouté</div>';
+  }
+  if (deptList) {
+    deptList.innerHTML = depts.length
+      ? depts.map(item => `<div class="info-row"><span>${item}</span><button class="btn sm danger" onclick="supprimerOption('departements','${item.replace(/'/g,"\\'")}')">Supprimer</button></div>`).join('')
+      : '<div class="empty">Aucun département ajouté</div>';
+  }
+}
+
+function ajouterOption(key) {
+  const inputId = key === 'postes' ? 'newPoste' : 'newDept';
+  const value = document.getElementById(inputId).value.trim();
+  if (!value) { toast('Valeur requise', 'err'); return; }
+  saveOption(key, value);
+  document.getElementById(inputId).value = '';
+  refreshSelects();
+  toast((key === 'postes' ? 'Poste' : 'Département') + ' ajouté');
+}
+
+function supprimerOption(key, value) {
+  const list = loadOptionList(key).filter(item => item !== value);
+  localStorage.setItem('rp2_' + key, JSON.stringify(list));
+  refreshSelects();
+  toast((key === 'postes' ? 'Poste' : 'Département') + ' supprimé');
 }
 
 // ── HISTORIQUE ────────────────────────────────────────────────────
@@ -1292,6 +2957,7 @@ function showApp() {
 }
 
 async function init() {
+  initTheme();
   // Détecter mode scan QR
   const params = new URLSearchParams(window.location.search);
   if (params.get('t') && params.get('e')) {
